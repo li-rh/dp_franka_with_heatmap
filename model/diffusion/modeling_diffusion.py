@@ -44,6 +44,8 @@ from model.diffusion.utils import (
 from model.diffusion.MLP import MLP
 from model.diffusion.diffusion_resnet18 import ResNet18
 
+import logging
+
 class DiffusionPolicy(
     nn.Module,
     PyTorchModelHubMixin,
@@ -153,7 +155,7 @@ class DiffusionPolicy(
 
     def forward(self, obs, state, actions):
         """Run the batch through the model and compute the loss for training or validation."""
-        """obs: 包含图片 state: 机械臂状态， actions: 后续的动作"""
+        """obs: 包含观测图片 state: 机械臂状态， actions: 后续的动作（状态）"""
 
         loss = self.diffusion.compute_loss(obs, state, actions)
         return loss
@@ -200,8 +202,8 @@ class DiffusionModel(nn.Module):
         #     self._use_env_state = True
         #     global_cond_dim += config.input_shapes["observation.environment_state"][0]
         
-        self.visual_encoder = ResNet18(4 * config.set_seq_length, config.visual_feature_dim)
-        self.body_encoder = MLP(config.action_dim* config.set_seq_length, config.body_feature_dim, (256, 512, 1024, 512))
+        self.visual_encoder = ResNet18(4 * config.set_seq_length, config.visual_feature_dim) # 输入维度是 图片维度（rgbd） * 8，输出维度是config.visual_feature_dim=2048
+        self.body_encoder = MLP(config.action_dim* config.set_seq_length, config.body_feature_dim, (256, 512, 1024, 512)) # 将图片序列拉直后，输入维度是 9 * 8，输出维度是config.body_feature_dim=1024
 
         self.unet = DiffusionConditionalUnet1d(config, global_cond_dim= global_cond_dim)
 
@@ -254,33 +256,42 @@ class DiffusionModel(nn.Module):
     def generate_actions(self, obs, state) -> Tensor:
         """
             "state": (B, seq_length, state_dim)   当前关节状态
-            "obs": (B, seq_length, num_cameras, C, H, W)  图像信息
+            "obs": (B, seq_length, C, H, W)  图像信息
                 AND/OR
             "observation.environment_state": (B, environment_dim)
         """
         batch_size, n_obs_steps = state.shape[:2]
-        assert n_obs_steps == self.config.set_seq_length
+        assert n_obs_steps == self.config.set_seq_length # 观察图像或者机器人状态的长度 ！！！
 
         # Encode image features and concatenate them all together along with the state vector.
         #global_cond = self._prepare_global_conditioning(batch)  # (B, global_cond_dim)
 
+        # 编码机械臂状态特征 (B, state_dim*seq_length) -> (B, body_feature_dim)
         body_feature = self.body_encoder(state.view(batch_size, state.shape[2]*self.set_seq_length))#.view(batch_size, self.set_seq_length, self.body_feature_dim) 
+        # 这里是不是少了图像的width ？？？
+        # 编码视觉特征 (B, seq_length*num_cameras, C, H, W) -> (B, visual_feature_dim)
         visual_feature = self.visual_encoder(obs.view(batch_size, obs.shape[2]*self.set_seq_length, obs.shape[3], obs.shape[4]))#.view(batch_size, self.set_seq_length, self.visual_feature_dim)
+        # 拼接视觉和状态特征作为全局条件 (B, body_feature_dim + visual_feature_dim)
         global_cond = torch.cat((visual_feature, body_feature), dim=1) #.view(batch_size,-1)  # (B, global_cond_dim)
 
         # run sampling
+        # 使用带条件扩散模型采样动作序列 (B, set_seq_length+action_seq_length, action_dim)
         actions = self.conditional_sample(batch_size, global_cond=global_cond)
-
+        logging.debug(f"predict actions shape: {actions.shape}")
         # Extract `n_action_steps` steps worth of actions (from the current observation).
+        # 从采样结果中提取实际要执行的动作部分
+        # 从第n_obs_steps步开始，取n_action_steps步的动作
         start = n_obs_steps
         end = start + self.config.n_action_steps
+        logging.debug(f"start: {start}, end: {end}")
         actions = actions[:, start:end]
+        logging.debug(f"used predict actions shape: {actions.shape}")
 
         '''
         这个的意思是,输入8个,输出是从头开始的16个数
         '''
 
-        return actions
+        return actions # [80, 8, 9]
 
     def compute_loss(self, obs, state, actions):
         """
@@ -288,7 +299,7 @@ class DiffusionModel(nn.Module):
         {
             "state": (B, set_seq_length, state_dim)
 
-            "obs": (B, set_seq_length, num_cameras, C, H, W)
+            "obs": (B, set_seq_length, C, H, W) 这里一般没有相机数量
                 AND/OR
             "observation.environment_state": (B, environment_dim)
 
@@ -304,14 +315,15 @@ class DiffusionModel(nn.Module):
         # assert n_obs_steps == self.config.n_obs_steps
         batch_size = obs.shape[0]
         
-        body_feature = self.body_encoder(state.view(batch_size, state.shape[2]*self.set_seq_length))
-        visual_feature = self.visual_encoder(obs.view(batch_size, obs.shape[2]*self.set_seq_length, obs.shape[3], obs.shape[4]))
+        body_feature = self.body_encoder(state.view(batch_size, state.shape[2]*self.set_seq_length)) # [80, 1024]
+        visual_feature = self.visual_encoder(obs.view(batch_size, obs.shape[2]*self.set_seq_length, obs.shape[3], obs.shape[4])) # [80, 2048]
         #print("body_feature: ",body_feature.shape)
         #print("visual_feature: ",visual_feature.shape)
+        logging.debug(f"body_feature shape: {body_feature.shape}, visual_feature shape: {visual_feature.shape}")
 
         # Encode image features and concatenate them all together along with the state vector.
 
-        global_cond = torch.cat((visual_feature, body_feature), dim=1)#.view(batch_size,-1)  # (B, global_cond_dim)
+        global_cond = torch.cat((visual_feature, body_feature), dim=1)#.view(batch_size,-1)  # [80, 1024+2048](B, global_cond_dim)
         #global_cond = body_feature.view(batch_size,-1)
 
         #print("global_cond: ",global_cond.shape)
@@ -330,20 +342,20 @@ class DiffusionModel(nn.Module):
         ).long()
         # Add noise to the clean trajectories according to the noise magnitude at each timestep.
         noisy_trajectory = self.noise_scheduler.add_noise(trajectory, eps, timesteps)
-
+        logging.debug(f"noisy_trajectory shape: {noisy_trajectory.shape}")
         # Run the denoising network (that might denoise the trajectory, or attempt to predict the noise).
         pred = self.unet(noisy_trajectory, timesteps, global_cond=global_cond)
 
         # Compute the loss.
         # The target is either the original trajectory, or the noise.
-        if self.config.prediction_type == "epsilon":
+        if self.config.prediction_type == "epsilon": # 默认使用的是epsilon
             target = eps
         elif self.config.prediction_type == "sample":
             target = actions
         else:
             raise ValueError(f"Unsupported prediction type {self.config.prediction_type}")
 
-        loss = F.mse_loss(pred, target, reduction="none")
+        loss = F.mse_loss(pred, target, reduction="none") # 计算噪声之间的均方误差
         #rint('diff_loss: ', diff_loss.mean())
         #print("pred: ",pred.shape)
         #print("target: ", target.shape)

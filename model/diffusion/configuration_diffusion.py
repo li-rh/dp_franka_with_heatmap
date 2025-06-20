@@ -102,7 +102,7 @@ class DiffusionConfig:
     action_seq_length: int = 8  # action_length 实际预测的动作是 set_seq_length+action_seq_length 个
     n_action_steps: int = 8   
     '''
-    几个有效数, 在这种设定下,输入过去8个观察,输出从过去set_seq_length个观察到未来的action_seq_length个,
+    几个有效数, 在这种设定下,输入过去8个观察,输出从过去set_seq_length个动作到未来的action_seq_length个,
     n_action_steps 输出会 进行截取,n_action_steps 代表截取的动作长度
     '''
     
@@ -119,9 +119,9 @@ class DiffusionConfig:
     #     }
     # )
 
-    action_dim = 9
-    body_feature_dim = 1024     #是多个序列一起的
-    visual_feature_dim = 2048   #是多个序列一起的
+    action_dim = 9              # 动作维度
+    body_feature_dim = 1024     # set_seq_length 个状态构成的序列的编码之后的维度
+    visual_feature_dim = 2048   # set_seq_length 个图像构成的序列的编码之后的维度
 
     # Normalization / Unnormalization
     input_normalization_modes: dict[str, str] = field(

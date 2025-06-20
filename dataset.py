@@ -11,7 +11,13 @@ from tqdm import tqdm
 
 
 class Franka_Dataset_Memory(Dataset):
-    def __init__(self, folder_path,  seq_length=5,  action_length=5, sample_num = -1):
+    def __init__(self, folder_path,  seq_length=8,  action_length=8, sample_num = -1):
+        '''
+        Args:
+            seq_length: 观测的图像长度 8
+            action_length: 观测和生成的动作长度 8
+            sample_num: 使用采样数据的数量，默认-1表示使用所有
+        '''
         subfolders = [f.path for f in os.scandir(folder_path) if f.is_dir()]
         # new_subfolders = []
         # for i in range(len(subfolders)):
@@ -20,26 +26,35 @@ class Franka_Dataset_Memory(Dataset):
         # subfolders = new_subfolders
 
         self.num_of_each_group = []
+        '''
+        每个子文件夹中的图片数量
+        '''
 
-        self.seq_length = seq_length
-        self.action_length = action_length
+        self.seq_length = seq_length # cfg.set_seq_length 8
+        self.action_length = action_length # cfg.action_seq_length 8
 
         self.transform = transforms.Compose([
             transforms.ToTensor(),  # 将图像转换为张量，像素值范围是[0, 1]
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
         ])
 
+        # 如果存在 data.pkl 文件就直接读取这个文件里面的内容
         if os.path.exists(os.path.join(folder_path, "data.pkl")):
             with open(os.path.join(folder_path, "data.pkl"), 'rb') as f:
                 data = pickle.load(f)
 
             self.all_images = data['all_images'][:sample_num]
+            '''
+            所有图片，每个 index 表示一个子文件夹中的图片，长度是 子文件数量 
+            '''
             self.all_depths = data['all_depths'][:sample_num]
             self.all_actions = data['all_actions'][:sample_num]
             self.all_RT = data['all_RT'][:sample_num]
+            
+
             self.num_of_each_group = [len(self.all_images[i]) for i in range(len(self.all_images))]
             
-            
+            """
             # self.all_images = []
             # self.all_depths = []
             # self.all_actions = []
@@ -61,16 +76,18 @@ class Franka_Dataset_Memory(Dataset):
 
             #     self.all_RT.append(data['all_RT'][i])
             # self.num_of_each_group = [len(self.all_images[i]) for i in range(len(self.all_images))]
-            
+            """
             print("有效序列组数：", len(self.all_images))
             
             print("总计图片数：", sum(self.num_of_each_group))
-
+        
+        # 不存在 data.pkl 文件就从文件夹中读取所有文件 并将其保存为 data.pkl 用于后续pickle读取
         else:
             self.all_images = []
             self.all_depths = []
             self.all_actions = []
             self.all_RT = []
+            
             for subfolder in tqdm(subfolders):
                 image_files = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('.jpg', '.png', '.jpeg'))]
                 image_files.sort(key=lambda x: int(os.path.splitext(x.name)[0]))
@@ -90,6 +107,7 @@ class Franka_Dataset_Memory(Dataset):
                 group_images = []
                 group_depths = []
                 group_actions = []
+                
                 for i in range(len(image_files)):
                     image = cv2.imread(image_files[i].path)
                     group_images.append(image)
@@ -119,6 +137,8 @@ class Franka_Dataset_Memory(Dataset):
             self.shuffled_actions = [self.all_actions[i] for i in indices]
             self.shuffled_RT = [self.all_RT[i] for i in indices]
             ''' 
+            
+            # 保存为 data.pkl 用于后续读取
             pkl_data = {'all_images': self.all_images, 'all_depths': self.all_depths, 'all_actions': self.all_actions , 'all_RT': self.all_RT}
 
             with open(os.path.join(folder_path, "data.pkl"), 'wb') as f:
@@ -131,6 +151,7 @@ class Franka_Dataset_Memory(Dataset):
         """
         根据index进行选择
         """
+        # 根据 index 来选择到底是哪个 group （哪个文件夹） 中的数据，
         count = 0
         for k_group, size in enumerate(self.num_of_each_group):
             if count<=index and (count + size) > index:
@@ -149,9 +170,9 @@ class Franka_Dataset_Memory(Dataset):
         # Trans_Center = np.hstack((RT_Translation, RT_Orientation, np.array([0,0])))
         # Seq_Trans_Center = np.tile(Trans_Center, (self.seq_length+self.action_length, 1))
 
-        # 当前状态的action
+        # 当前状态的action [8, 9]
         for q in range(index - count - self.seq_length + 1, index - count + 1):
-            if q < 0:
+            if q < 0:  # 时间q小于0时，就直接用0时刻的数据
                 image = self.all_images[k_group][0]
                 depth = self.all_depths[k_group][0]
                 action = self.all_actions[k_group][0]
@@ -164,6 +185,7 @@ class Franka_Dataset_Memory(Dataset):
             current_image = self.transform(image)
             current_depth = np.nan_to_num(depth).astype(np.float32)
 
+            # 通过范围来实现 二值化 ： 只有 开 和 闭 
             if np.any(np.array(action['EE']) <0.035):
                 """
                 抓水果的时候，爪子闭合也就0.0301， 这里设置
@@ -175,7 +197,7 @@ class Franka_Dataset_Memory(Dataset):
             #current_EE = np.hstack((np.array(action['Translation']), quat_to_euler_angles(np.array(action['Rotation'])), EE))
             current_EE = np.hstack((np.array(action['Translation']), np.array(action['Rotation']), EE))
 
-            # #visual
+            """# #visual
 
             # depth = np.nan_to_num(depth).astype(np.float32)  # 去除NaN值
             # print(np.max(depth), np.min(depth))
@@ -194,7 +216,7 @@ class Franka_Dataset_Memory(Dataset):
             # # 显示拼接后的图像
             # cv2.imshow("combined_image", combined_image)
             # cv2.waitKey(1000)
-            # cv2.destroyAllWindows()
+            # cv2.destroyAllWindows()"""
 
             seq_image.append(current_image)
             seq_depth.append(current_depth)
@@ -203,13 +225,13 @@ class Franka_Dataset_Memory(Dataset):
 
         seq_image = np.stack(seq_image)
         seq_depth = np.stack(seq_depth)
-        seq_eef_state = np.stack(seq_eef_state)
+        seq_eef_state = np.stack(seq_eef_state) # 作为body数据（当前状态返回）
 
         #print('seq_eef_state: ', seq_eef_state)
 
-        # 序列预测action
+        # 序列预测action [8, 9]
         for q in range(index - count + 1, index - count + self.action_length + 1):
-            if q >= self.num_of_each_group[k_group]:
+            if q >= self.num_of_each_group[k_group]: # 当时间q大于序列最大长度时，用最后一个时刻的数据
                 next_action = self.all_actions[k_group][-1]
             else:
                 next_action = self.all_actions[k_group][q]
@@ -250,6 +272,7 @@ class Franka_Dataset_Memory(Dataset):
             next_EE = np.hstack((np.array(next_action['Translation']), np.array(next_action['Rotation']), EE))
             seq_action.append(next_EE)
 
+            """
             # depth = np.nan_to_num(depth).astype(np.float32)  # 去除NaN值
             # #depth = np.clip(depth, a_min=0, a_max=65535) 
             # #print(np.max(depth), np.min(depth))
@@ -266,14 +289,12 @@ class Franka_Dataset_Memory(Dataset):
             # cv2.imshow("combined_image", combined_image)
             # cv2.waitKey(100000)
             # cv2.destroyAllWindows()
+            """
+        # 总共的action 输入到dp中的action [8+8, 9]
+        seq_action = np.stack(seq_action) # [8, 9] + [8, 9] -> [16, 9]
+        seq_depth = np.expand_dims(seq_depth, axis = 1) # [8, 256, 256] -> [8, 1, 256, 256]
+        seq_combined_image = np.concatenate((seq_image, seq_depth), axis = 1) # [8, 3, 256, 256] + [8, 1, 256, 256] -> [8, 4, 256, 256]
 
-        seq_action = np.stack(seq_action)
-        #print('seq_action: ', seq_action)
-        seq_depth = np.expand_dims(seq_depth, axis = 1)
-        # print(seq_image.shape)
-        # print(seq_depth.shape)
-        seq_combined_image = np.concatenate((seq_image, seq_depth), axis = 1)
-        #print("seq_combined_image: ",seq_combined_image.shape)
 
 
         '''
@@ -289,6 +310,7 @@ class Franka_Dataset_Memory(Dataset):
         #print('result: ',result.shape)
         '''
 
+# 返回数据形状shape： [8, 4, 256, 256]    [8, 9]       [16, 9]    
         return seq_combined_image, seq_eef_state, seq_action#, Seq_Trans_Center
 
 
@@ -298,9 +320,10 @@ class Franka_Dataset_Memory(Dataset):
 
 
 if __name__=="__main__":
-    train_dataset = Franka_Dataset_Memory("/media/jtl/ZJRR8/0224_Franka_Pick_Simple_Fruits", seq_length=8, action_length=8)
+    train_dataset = Franka_Dataset_Memory("/home/jtl/Data/Free_View_Dataset/Franka_Pick_Cube", seq_length=8, action_length=8)
     dataloader = torch.utils.data.DataLoader(train_dataset, batch_size=1, shuffle=False, num_workers= 1)
     for seq_combine_image, seq_eef_state, seq_action in dataloader:
-        print("seq_eef_state: ",seq_eef_state)
-        print("seq_action: ",seq_action)
+        print('seq_combine_image shape', seq_combine_image.shape)
+        print("seq_eef_state: ",seq_eef_state.shape)
+        print("seq_action: ",seq_action.shape)
         input()

@@ -1,0 +1,9 @@
+{
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/model"
+    ],
+    "python.autoComplete.extraPaths": [
+        "${workspaceFolder}/model"
+
+    ]
+}
