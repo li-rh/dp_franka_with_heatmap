@@ -19,14 +19,14 @@ parser = argparse.ArgumentParser(description='传入 task_name, cuda_id, lr, bat
 parser.add_argument('--task-name', help='任务名称: Franka_Arrange_Bottle  Franka_Classify_Fruits  Franka_Insert_Stick  Franka_Pick_Cube  Franka_Plan_Path  Franka_Pull_Drawer  Franka_Push_Stick  Franka_Strike_Ball')
 parser.add_argument('--cuda-id', type=int, default=7, help='指定一个GPU')
 parser.add_argument('--lr', type=float, default=3e-4, help='学习率')
-parser.add_argument('--batch-size', type=int, default=80, help='每次处理的图片数量')
+parser.add_argument('--batch-size', type=int, default=256, help='每次处理的图片数量')
 
 if __name__=="__main__":
     args = parser.parse_args()
-    task_name = "Franka_Pull_Drawer"
-    dataset_path = "dataset/" + task_name
-    task_names = ["Franka_Arrange_Bottle",  "Franka_Classify_Fruits",  "Franka_Insert_Stick",  "Franka_Pick_Cube",  \
-                  "Franka_Plan_Path",  "Franka_Pull_Drawer",  "Franka_Push_Stick",  "Franka_Stack_Cubes", "Franka_Strike_Ball"]
+    # task_name = "Franka_Pull_Drawer"
+    # dataset_path = "dataset/" + task_name
+    # task_names = ["Franka_Arrange_Bottle",  "Franka_Classify_Fruits",  "Franka_Insert_Stick",  "Franka_Pick_Cube",  \
+    #               "Franka_Plan_Path",  "Franka_Pull_Drawer",  "Franka_Push_Stick",  "Franka_Stack_Cubes", "Franka_Strike_Ball"]
     
     # for i in len(task_names):
     dataset_path = "/home/jtl/Data/Free_View_Dataset/" + args.task_name
@@ -56,7 +56,7 @@ if __name__=="__main__":
     dataloader = torch.utils.data.DataLoader(dataset, batch_size = batch_size, shuffle= True, num_workers= 3, pin_memory=True)
 
 
-    num_epochs = 1200
+    num_epochs = 1000
     for epoch in range(num_epochs):
         for image, body, action in dataloader:
             image = image.float().to(device) # [80, 8, 4, 256, 256] # [batch_size, seq_length, channel, height, width] 观测图像信息
@@ -73,7 +73,7 @@ if __name__=="__main__":
             loss.backward()
             optimizer.step()
     
-        print("epoch {:d} , loss: {:.3f}".format(epoch, loss))
+        print("train epoch {:d} , loss: {:.3f}".format(epoch, loss))
         logging.debug("eval")
         policy.eval()
         eval_loss = 0.0
@@ -86,6 +86,6 @@ if __name__=="__main__":
             logging.debug(f'pred.shap: {pred.shape}')
             eval_loss = nn.functional.mse_loss(pred, action[:, :8, :]) * 1000 # 计算噪声之间的均方误差
         #scheduler.step()
-        if (epoch + 1) % 400 == 0 :
+        if (epoch + 1) % 250 == 0 :
             #policy.save_pretrained('./')
-            torch.save(policy.state_dict(), f'{task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{eval_loss}_batch_size_{batch_size}.pth')
+            torch.save(policy.state_dict(), f'{args.task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{eval_loss}_batch_size_{args.batch_size}.pth')

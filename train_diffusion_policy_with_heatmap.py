@@ -75,19 +75,19 @@ if __name__=="__main__":
     
         print("train epoch {:d} , loss: {:.3f}".format(epoch, loss))
         
-        #scheduler.step()
+        logging.debug("eval")
+        policy.eval()
+        eval_loss = 0.0
+        with torch.no_grad():
+            image, body, action = next(iter(dataloader))
+            image = image.float().to(device) # [80, 8, 4, 256, 256] # [batch_size, seq_length, channel, height, width] 观测图像信息
+            body = body.float().to(device) # [80, 8, 9] # [batch_size, seq_length, state_dim] 机器人状态信息
+            action = action.float().to(device) # [80, 16, 9] # [batch_size, seq_length, action_dim] 机器人动作信息（预测）也就是机器人的期望状态，因此维度和状态维度一致
+            pred = policy.diffusion.generate_actions(image, body) # [80, 8, 9]
+            logging.debug(f'pred.shap: {pred.shape}')
+            eval_loss = nn.functional.mse_loss(pred, action[:, :8, :]) * 1000 # 计算噪声之间的均方误差
 
+        #scheduler.step()
         # 定期保存
-        if (epoch + 1) % 400 == 0 :
-            logging.debug("eval")
-            policy.eval()
-            eval_loss = 0.0
-            with torch.no_grad():
-                image, body, action = next(iter(dataloader))
-                image = image.float().to(device) # [80, 8, 4, 256, 256] # [batch_size, seq_length, channel, height, width] 观测图像信息
-                body = body.float().to(device) # [80, 8, 9] # [batch_size, seq_length, state_dim] 机器人状态信息
-                action = action.float().to(device) # [80, 16, 9] # [batch_size, seq_length, action_dim] 机器人动作信息（预测）也就是机器人的期望状态，因此维度和状态维度一致
-                pred = policy.diffusion.generate_actions(image, body) # [80, 8, 9]
-                logging.debug(f'pred.shap: {pred.shape}')
-                eval_loss = nn.functional.mse_loss(pred, action[:, :8, :]) * 1000 # 计算噪声之间的均方误差
-            torch.save(policy.state_dict(), f'{args.task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{eval_loss}_batch_size_{batch_size}.pth')
+        if (epoch + 1) % 250 == 0 :
+            torch.save(policy.state_dict(), f'{args.task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{eval_loss}_batch_size_{args.batch_size}.pth')

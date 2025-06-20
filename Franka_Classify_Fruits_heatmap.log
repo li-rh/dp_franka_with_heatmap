@@ -1,0 +1,10 @@
+nohup: ignoring input
+有效序列组数： 100
+总计图片数： 2700
+/home/jtl/.conda/envs/lrh_dp/lib/python3.10/site-packages/torch/functional.py:513: UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at ../aten/src/ATen/native/TensorShape.cpp:3609.)
+  return _VF.meshgrid(tensors, **kwargs)  # type: ignore[attr-defined]
+train epoch 0 , loss: 1043.747
+train epoch 1 , loss: 983.399
+train epoch 2 , loss: 1024.321
+train epoch 3 , loss: 1002.526
+train epoch 4 , loss: 996.315

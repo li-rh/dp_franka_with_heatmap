@@ -42,7 +42,8 @@ class Franka_Dataset_Memory(Dataset):
         if os.path.exists(os.path.join(folder_path, "data.pkl")):
             with open(os.path.join(folder_path, "data.pkl"), 'rb') as f:
                 data = pickle.load(f)
-
+            if sample_num == -1:
+                sample_num = len(data['all_images']) + 1
             self.all_images = data['all_images'][:sample_num]
             '''
             所有图片，每个 index 表示一个子文件夹中的图片，长度是 子文件数量 
@@ -91,13 +92,13 @@ class Franka_Dataset_Memory(Dataset):
             self.all_RT = []
             
             for subfolder in tqdm(subfolders):
-                image_files = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('.jpg', '.png', '.jpeg'))]
+                image_files = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('.jpg', '.png', '.jpeg')) and f.name.split('.')[0].isdigit()]
                 image_files.sort(key=lambda x: int(os.path.splitext(x.name)[0]))
 
                 depth_file = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('.npy')) and f.name.split('.')[0].isdigit()]
                 depth_file.sort(key=lambda x: int(os.path.splitext(x.name)[0]))
 
-                heatmap_file = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('.npy')) and not f.name.split('.')[0].isdigit()]
+                heatmap_file = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('heatmap.npy'))]
                 heatmap_file.sort(key=lambda x: os.path.splitext(x.name)[0])
 
                 RT_file = [f for f in os.scandir(subfolder) if f.is_file() and f.name.endswith(('RT.npy'))]
@@ -147,7 +148,7 @@ class Franka_Dataset_Memory(Dataset):
             self.shuffled_actions = [self.all_actions[i] for i in indices]
             self.shuffled_RT = [self.all_RT[i] for i in indices]
             ''' 
-            
+            # input(len(self.all_images))
             # 保存为 data.pkl 用于后续读取
             pkl_data = {'all_images': self.all_images, 'all_depths': self.all_depths, 'all_heatmaps': self.all_heatmaps, 'all_actions': self.all_actions , 'all_RT': self.all_RT}
 

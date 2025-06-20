@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/jtl/lrh/dp_franka_with_heatmap/./train_diffusion_policy_with_heatmap_with_tensorboard.py", line 7, in <module>
+    from torch.utils.tensorboard import SummaryWriter
+  File "/home/jtl/.conda/envs/lrh_dp/lib/python3.10/site-packages/torch/utils/tensorboard/__init__.py", line 1, in <module>
+    import tensorboard
+ModuleNotFoundError: No module named 'tensorboard'
