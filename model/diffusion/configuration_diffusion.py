@@ -99,6 +99,9 @@ class DiffusionConfig:
 
     # Inputs / output structure.
     set_seq_length: int = 8  # seq_length = n_obs_steps
+    '''
+    长度为8
+    '''
     action_seq_length: int = 8  # action_length 实际预测的动作是 set_seq_length+action_seq_length 个
     n_action_steps: int = 8   
     '''

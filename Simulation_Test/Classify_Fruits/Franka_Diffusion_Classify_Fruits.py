@@ -42,6 +42,13 @@ from omni.isaac.core.articulations import Articulation
 
 import omni.isaac.core.utils.prims as prims_utils
 
+
+import logging
+
+logging.basicConfig(level=logging.DEBUG, format='%(levelname)s - %(filename)s - %(lineno)d - %(message)s')
+
+
+
 seq_data = [[], [], []]
 
 transform = transforms.Compose([
@@ -89,6 +96,10 @@ def diffusion_action_generation(count, image, depth, status, Base2Cam_RT, policy
 
     seq_image, seq_depth, seq_status = seq_data[0],seq_data[1],seq_data[2]
 
+    logging.debug("seq_image shape: {}".format(np.array(seq_image).shape))
+    logging.debug("seq_depth shape: {}".format(np.array(seq_depth).shape))
+    logging.debug("seq_status shape: {}".format(np.array(seq_status).shape))
+
     #print(status)
     #print('seq_image: ', len(seq_image), count)
 
@@ -123,6 +134,8 @@ def diffusion_action_generation(count, image, depth, status, Base2Cam_RT, policy
     
     np_seq_image = np.stack(seq_image)
     np_seq_depth = np.stack(seq_depth)
+    logging.debug("np_seq_image shape: {}".format(np_seq_image.shape))
+    logging.debug("np_seq_depth shape: {}".format(np_seq_depth.shape))
     np_seq_depth = np.expand_dims(np_seq_depth, axis = 1)
     np_seq_status = np.stack(seq_status)
     np_seq_combined_image = np.concatenate((np_seq_image, np_seq_depth), axis = 1)
@@ -504,6 +517,10 @@ if __name__=="__main__":
                 
                 bgr_img = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
                 depth = camera.get_depth().astype(np.float16)
+
+                logging.debug("bgr_img shape: {}".format(bgr_img.shape))
+                logging.debug("depth shape: {}".format(depth.shape))
+
                 franka_arm_para = {}
                 current_joint_positions = franka.get_joint_positions()
                 #franka_arm_para['Translation']=franka.end_effector.get_world_pose()[0].tolist()

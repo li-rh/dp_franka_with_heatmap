@@ -1,2 +1,3 @@
-./runs
+runs/
 model/diffusion/__pycache__
+*.pth

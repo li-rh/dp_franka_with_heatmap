@@ -144,7 +144,7 @@ if __name__=="__main__":
         if (epoch + 1) % 250 == 0:
             # torch.save(policy.state_dict(), f'{args.task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{eval_loss:.3f}_batch_size_{args.batch_size}.pth')
             # logging.info(f"定期保存模型: epoch={epoch+1}, eval_loss={eval_loss:.3f}")
-            torch.save(policy.state_dict(), f'{args.task_name}_diffusion_sample_{sample_num}_{epoch + 1}_{avg_train_loss:.3f}_batch_size_{args.batch_size}.pth')
+            torch.save(policy.state_dict(), f'{args.task_name}_heatmap_diffusion_sample_{sample_num}_{epoch + 1}_{avg_train_loss:.3f}_batch_size_{args.batch_size}.pth')
             logging.info(f"定期保存模型: epoch={epoch+1}, eval_loss={avg_train_loss:.3f}")
     
     # 关闭TensorBoard writer
