@@ -4,3 +4,5 @@ __pycache__/
 dataset
 *.egg-info/
 .github/
+*.log
+*.out
