@@ -2,3 +2,5 @@
 *.pth
 __pycache__/
 dataset
+*.egg-info/
+.github/
