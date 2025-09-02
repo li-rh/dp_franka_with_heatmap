@@ -14,14 +14,15 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(path
 import argparse
 
 parser = argparse.ArgumentParser(description='传入 task_name, cuda_id, lr, batch_size')
-parser.add_argument('--task-name', help='任务名称: Franka_Arrange_Bottle  Franka_Classify_Fruits  Franka_Insert_Stick  Franka_Pick_Cube  Franka_Plan_Path  Franka_Pull_Drawer  Franka_Push_Stick  Franka_Strike_Ball')
-parser.add_argument('--cuda-id', type=int, default=7, help='指定一个GPU')
+parser.add_argument('--task-name', type=str, default='normal_', help='任务名称: Franka_Arrange_Bottle  Franka_Classify_Fruits  Franka_Insert_Stick  Franka_Pick_Cube  Franka_Plan_Path  Franka_Pull_Drawer  Franka_Push_Stick  Franka_Strike_Ball')
+parser.add_argument('--cuda-id', type=int, default=6, help='指定一个GPU')
 parser.add_argument('--lr', type=float, default=3e-4, help='学习率')
-parser.add_argument('--batch-size', type=int, default=128, help='每次处理的图片数量')
+parser.add_argument('--batch-size', type=int, default=64, help='每次处理的图片数量')
 
 if __name__=="__main__":
     args = parser.parse_args()
-    dataset_path = "/home/jtl/lrh/data/" + "0619_" + args.task_name  # 要使用绝对路径
+    # dataset_path = "/home/jtl/lrh/data/" + "0619_" + args.task_name  # 要使用绝对路径
+    dataset_path = '/home/jtl/lrh/dp_franka_with_heatmap/dataset/pick_place_banana'
     device = torch.device(f"cuda:{args.cuda_id}")
     
     # 创建TensorBoard writer

@@ -218,8 +218,8 @@ class ResNet18(nn.Module):
         #self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
         #self.fc = nn.Linear(512 * BasicBlock.expansion, num_classes)
         self.maxpool2 = nn.MaxPool2d(kernel_size=4, stride=2, padding=1)
-        self.fc = nn.Linear(512 * 64, num_classes)
-        # self.fc = nn.Linear(512 * 16, num_classes)
+        # self.fc = nn.Linear(512 * 64, num_classes) # 512*512的图像采用这个
+        self.fc = nn.Linear(512 * 16, num_classes) # 256*256的图像采用这个
 
     def _make_layer(self, out_channels, num_blocks, stride):
         strides = [stride] + [1]*(num_blocks - 1)

@@ -1,3 +1,4 @@
-runs/
-model/diffusion/__pycache__
+/runs/
 *.pth
+__pycache__/
+dataset

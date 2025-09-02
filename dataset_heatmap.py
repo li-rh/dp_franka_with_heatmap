@@ -38,9 +38,9 @@ class Franka_Dataset_Memory(Dataset):
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
         ])
 
-        # 如果存在 data.pkl 文件就直接读取这个文件里面的内容
-        if os.path.exists(os.path.join(folder_path, "data.pkl")):
-            with open(os.path.join(folder_path, "data.pkl"), 'rb') as f:
+        # 如果存在 data_heatmaps.pkl 文件就直接读取这个文件里面的内容
+        if os.path.exists(os.path.join(folder_path, "data_heatmaps.pkl")):
+            with open(os.path.join(folder_path, "data_heatmaps.pkl"), 'rb') as f:
                 data = pickle.load(f)
             if sample_num == -1:
                 sample_num = len(data['all_images']) + 1
@@ -83,7 +83,7 @@ class Franka_Dataset_Memory(Dataset):
             
             print("总计图片数：", sum(self.num_of_each_group))
         
-        # 不存在 data.pkl 文件就从文件夹中读取所有文件 并将其保存为 data.pkl 用于后续pickle读取
+        # 不存在 data_heatmaps.pkl 文件就从文件夹中读取所有文件 并将其保存为 data_heatmaps.pkl 用于后续pickle读取
         else:
             self.all_images = []
             self.all_depths = []
@@ -149,10 +149,10 @@ class Franka_Dataset_Memory(Dataset):
             self.shuffled_RT = [self.all_RT[i] for i in indices]
             ''' 
             # input(len(self.all_images))
-            # 保存为 data.pkl 用于后续读取
+            # 保存为 data_heatmaps.pkl 用于后续读取
             pkl_data = {'all_images': self.all_images, 'all_depths': self.all_depths, 'all_heatmaps': self.all_heatmaps, 'all_actions': self.all_actions , 'all_RT': self.all_RT}
 
-            with open(os.path.join(folder_path, "data.pkl"), 'wb') as f:
+            with open(os.path.join(folder_path, "data_heatmaps.pkl"), 'wb') as f:
                 pickle.dump(pkl_data, f)
 
     def __len__(self):
